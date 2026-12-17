@@ -75,3 +75,17 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
   })();
   return true; // async response
 });
+
+chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
+  if (msg?.type === "saveonce-check") {
+    getHistory().then(history => {
+      const dup = findDuplicate(history, msg.pageUrl, msg.title).exact;
+      sendResponse(dup ? { duplicate: true, savedAt: dup.savedAt } : { duplicate: false });
+    });
+    return true;
+  }
+  if (msg?.type === "saveonce-record") {
+    recordDownload(msg.entry).then(() => sendResponse({ ok: true }));
+    return true;
+  }
+});
