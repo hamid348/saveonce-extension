@@ -38,42 +38,70 @@
   }
 
 
-  async function downloadTikTokHere(pageUrl) {
+  // Download ki hui file ki duration page wali video se mila kar verify karo —
+  // galat video kabhi save nahi hogi.
+  function blobDuration(blob) {
+    return new Promise(resolve => {
+      const v = document.createElement("video");
+      v.preload = "metadata";
+      v.onloadedmetadata = () => { const d = v.duration; URL.revokeObjectURL(v.src); resolve(d); };
+      v.onerror = () => resolve(0);
+      v.src = URL.createObjectURL(blob);
+      setTimeout(() => resolve(0), 6000);
+    });
+  }
+
+  async function downloadTikTokHere(pageUrl, sourceVideo) {
     const videoId = (pageUrl.match(/\/video\/(\d+)/) || [])[1] || "";
-    let resolved = null;
-    // Teen jagah se link dhoondo, video load hone tak retry karo:
-    // 1) page ke JSON data se  2) player ki mangi hui file (performance)
-    // 3) background mein capture ki hui asal file URL
-    for (let attempt = 0; attempt < 12 && !resolved; attempt++) {
-      resolved = resolveTikTokFromAnyScript(videoId);
-      if (!resolved) {
-        const resources = performance.getEntriesByType("resource")
-          .map(r => r.name).filter(u => /mime_type=video_mp4|\.mp4(\?|$)/.test(u) && /tiktok/.test(u));
-        if (resources.length) resolved = { url: resources[resources.length - 1], height: 0, title: "" };
-      }
-      if (!resolved) {
-        const cap = await chrome.runtime.sendMessage({ type: "saveonce-captured-url" }).catch(() => null);
-        if (cap?.url) resolved = { url: cap.url, height: 0, title: "" };
-      }
-      if (!resolved) await new Promise(r => setTimeout(r, 1000));
+    const expectedDuration = sourceVideo?.duration || document.querySelector("video")?.duration || 0;
+    const candidates = [];
+    const seenUrls = new Set();
+    const addCandidate = c => { if (c?.url && !seenUrls.has(c.url)) { seenUrls.add(c.url); candidates.push(c); } };
+
+    for (let attempt = 0; attempt < 12 && !candidates.length; attempt++) {
+      // 1) Sirf wohi item jis ki ID is video se match kare (sakht check)
+      addCandidate(resolveTikTokFromAnyScript(videoId));
+      // 2) Player ki mangi hui files (performance + background capture)
+      performance.getEntriesByType("resource").map(r => r.name)
+        .filter(u => /mime_type=video_mp4|\.mp4(\?|$)/.test(u) && /tiktok/.test(u))
+        .forEach(url => addCandidate({ url, height: 0, title: "" }));
+      const cap = await chrome.runtime.sendMessage({ type: "saveonce-captured-url" }).catch(() => null);
+      (cap?.urls || []).forEach(url => addCandidate({ url, height: 0, title: "" }));
+      if (!candidates.length) await new Promise(r => setTimeout(r, 1000));
     }
-    if (!resolved) throw new Error("Video ka link nahi mila — video play karke phir button dabao");
-    if (!resolved.title || resolved.title === "TikTok video") {
-      resolved.title = document.querySelector('meta[property="og:title"]')?.content || document.title;
+    if (!candidates.length) throw new Error("Video ka link nahi mila — video play karke phir button dabao");
+
+    let lastError = null;
+    for (const candidate of candidates) {
+      try {
+        toast("Download ho raha hai…");
+        const res = await fetch(candidate.url, { credentials: "include" });
+        if (!res.ok) throw new Error("TikTok ne file nahi di (" + res.status + ")");
+        const blob = await res.blob();
+        if (blob.size < 50000) throw new Error("File adhoori aayi");
+        // Duration verify: galat video hai to reject, agli try karo
+        if (expectedDuration > 0) {
+          const got = await blobDuration(blob);
+          if (got > 0 && Math.abs(got - expectedDuration) > 2) {
+            lastError = new Error("Galat video mili thi, rok di — sahi wali dhoond raha hoon");
+            continue;
+          }
+        }
+        const title = (candidate.title && candidate.title !== "TikTok video")
+          ? candidate.title
+          : (document.querySelector('meta[property="og:title"]')?.content || document.title);
+        const a = document.createElement("a");
+        a.href = URL.createObjectURL(blob);
+        a.download = safeFilename(title, "mp4");
+        document.body.appendChild(a); a.click(); a.remove();
+        setTimeout(() => URL.revokeObjectURL(a.href), 30000);
+        await chrome.runtime.sendMessage({ type: "saveonce-record", entry: {
+          url: candidate.url, pageUrl, title, kind: "video", filename: a.download } });
+        toast("✅ Sahi video download ho gayi — history mein save, dobara nahi hogi");
+        return;
+      } catch (e) { lastError = e; }
     }
-    toast(`Download ho raha hai${resolved.height ? " (" + resolved.height + "p)" : ""}…`);
-    const res = await fetch(resolved.url, { credentials: "include" });
-    if (!res.ok) throw new Error("TikTok ne file nahi di (" + res.status + ") — video play karke dobara try karo");
-    const blob = await res.blob();
-    if (blob.size < 50000) throw new Error("File adhoori aayi — dobara try karo");
-    const a = document.createElement("a");
-    a.href = URL.createObjectURL(blob);
-    a.download = safeFilename(resolved.title, "mp4");
-    document.body.appendChild(a); a.click(); a.remove();
-    setTimeout(() => URL.revokeObjectURL(a.href), 30000);
-    await chrome.runtime.sendMessage({ type: "saveonce-record", entry: {
-      url: resolved.url, pageUrl, title: resolved.title, kind: "video", filename: a.download } });
-    toast("✅ Download ho gaya — history mein save, dobara nahi hoga");
+    throw lastError || new Error("Download nahi hua — video play karke dobara try karo");
   }
 
   async function download(video, btn) {
@@ -92,7 +120,7 @@ Phir bhi download karna hai?`)) {
       // khol kar wahi se download karte hain (normal navigation, block nahi hota).
       if (location.hostname.includes("tiktok.com")) {
         if (/\/video\//.test(location.pathname)) {
-          await downloadTikTokHere(pageUrl);
+          await downloadTikTokHere(pageUrl, video);
         } else {
           toast("Video background mein khul kar download ho rahi hai…");
           await chrome.runtime.sendMessage({ type: "saveonce-open-download", pageUrl });
