@@ -87,6 +87,9 @@ async function resolveTikTok(pageUrl) {
   const res = await fetch(pageUrl, { credentials: "include" });
   if (!res.ok) throw new Error("TikTok page nahi khula (" + res.status + ")");
   const html = await res.text();
+  return parseTikTokHtml(html);
+}
+function parseTikTokHtml(html) {
   const m = html.match(/__UNIVERSAL_DATA_FOR_REHYDRATION__"[^>]*>([\s\S]*?)<\/script>/);
   if (!m) throw new Error("Video data nahi mila — video ko us ke page par khol kar try karo");
   const data = JSON.parse(m[1]);
@@ -104,4 +107,10 @@ async function resolveTikTok(pageUrl) {
   const author = item.author?.uniqueId ? "@" + item.author.uniqueId : "";
   const title = [author, item.desc].filter(Boolean).join(" — ") || document?.title || "TikTok video";
   return { url, title, height };
+}
+
+function resolveTikTokFromDocument() {
+  const el = document.querySelector('script#__UNIVERSAL_DATA_FOR_REHYDRATION__');
+  if (!el) throw new Error("Video data nahi mila");
+  return parseTikTokHtml(el.outerHTML);
 }
