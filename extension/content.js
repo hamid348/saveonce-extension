@@ -25,30 +25,61 @@
     btn.style.top = `${Math.max(r.top + 10, 8)}px`;
   }
 
-  async function download(video, btn) {
-    const src = video.currentSrc || video.src || "";
-    if (!src || src.startsWith("blob:")) {
-      toast("Ye video stream mein chal rahi hai — direct file nahi mili. Video ko us ke apne page par khol kar try karo.", false);
-      return;
+  function videoPageUrl(video) {
+    const a = video.closest("a[href*='/video/'],a[href*='/reel/'],a[href*='/reels/']");
+    if (a) return a.href;
+    // Grid/profile par video ke qareeb wala link dhoondo
+    let el = video;
+    for (let i = 0; i < 6 && el; i++, el = el.parentElement) {
+      const link = el.querySelector?.("a[href*='/video/']");
+      if (link) return link.href;
     }
+    return location.href;
+  }
+
+  async function download(video, btn) {
+    const pageUrl = videoPageUrl(video);
+    const src = video.currentSrc || video.src || "";
     btn.disabled = true;
-    const send = force => chrome.runtime.sendMessage({
-      type: "saveonce-download", url: src, pageUrl: location.href,
-      title: document.title, kind: "video", force: !!force
-    });
     try {
-      let res = await send(false);
-      if (res?.duplicate) {
-        if (!confirm(`⚠️ Ye video pehle download ho chuki hai (${new Date(res.savedAt).toLocaleString()}).\nPhir bhi download karna hai?`)) {
-          toast("Duplicate download rok diya gaya ✓");
-          return;
-        }
-        res = await send(true);
+      // 1) Duplicate check pehle
+      const check = await chrome.runtime.sendMessage({ type: "saveonce-check", pageUrl, title: document.title });
+      if (check?.duplicate && !confirm(`⚠️ Ye video pehle download ho chuki hai (${new Date(check.savedAt).toLocaleString()}).
+Phir bhi download karna hai?`)) {
+        toast("Duplicate download rok diya gaya ✓");
+        return;
       }
-      if (res?.ok) toast("✅ Download shuru — history mein save ho gaya, dobara nahi hoga");
-      else toast("Download nahi hua: " + (res?.error || "video play karke dobara try karo"), false);
-    } catch {
-      toast("Extension reload karo (chrome://extensions) phir try karo", false);
+      // 2) TikTok: page data se asal MP4 link nikalo, phir blob download
+      if (location.hostname.includes("tiktok.com")) {
+        toast("Video ka asal link nikal raha hai…");
+        const resolved = await resolveTikTok(pageUrl);
+        toast(`Download ho raha hai${resolved.height ? " (" + resolved.height + "p)" : ""}…`);
+        const res = await fetch(resolved.url, { credentials: "include" });
+        if (!res.ok) throw new Error("TikTok ne file nahi di (" + res.status + ") — video play karke dobara try karo");
+        const blob = await res.blob();
+        if (blob.size < 50000) throw new Error("File adhoori aayi — dobara try karo");
+        const a = document.createElement("a");
+        a.href = URL.createObjectURL(blob);
+        a.download = safeFilename(resolved.title, "mp4");
+        document.body.appendChild(a); a.click(); a.remove();
+        setTimeout(() => URL.revokeObjectURL(a.href), 30000);
+        await chrome.runtime.sendMessage({ type: "saveonce-record", entry: {
+          url: resolved.url, pageUrl, title: resolved.title, kind: "video", filename: a.download } });
+        toast("✅ Download ho gaya — history mein save, dobara nahi hoga");
+        return;
+      }
+      // 3) Baqi sites: direct file ho to background se download
+      if (!src || src.startsWith("blob:")) {
+        const og = document.querySelector('meta[property="og:video"],meta[property="og:video:secure_url"]')?.content;
+        if (!og) { toast("Is video ki direct file nahi mili — video ko us ke apne page par khol kar try karo.", false); return; }
+        const res = await chrome.runtime.sendMessage({ type: "saveonce-download", url: og, pageUrl, title: document.title, kind: "video", force: true });
+        toast(res?.ok ? "✅ Download shuru — history mein save ho gaya" : "Download nahi hua, dobara try karo", !!res?.ok);
+        return;
+      }
+      const res = await chrome.runtime.sendMessage({ type: "saveonce-download", url: src, pageUrl, title: document.title, kind: "video", force: true });
+      toast(res?.ok ? "✅ Download shuru — history mein save ho gaya" : "Download nahi hua, dobara try karo", !!res?.ok);
+    } catch (e) {
+      toast("⚠️ " + e.message, false);
     } finally { btn.disabled = false; }
   }
 
