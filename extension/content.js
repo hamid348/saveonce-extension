@@ -39,7 +39,28 @@
 
 
   async function downloadTikTokHere(pageUrl) {
-    const resolved = resolveTikTokFromDocument();
+    const videoId = (pageUrl.match(/\/video\/(\d+)/) || [])[1] || "";
+    let resolved = null;
+    // Teen jagah se link dhoondo, video load hone tak retry karo:
+    // 1) page ke JSON data se  2) player ki mangi hui file (performance)
+    // 3) background mein capture ki hui asal file URL
+    for (let attempt = 0; attempt < 12 && !resolved; attempt++) {
+      resolved = resolveTikTokFromAnyScript(videoId);
+      if (!resolved) {
+        const resources = performance.getEntriesByType("resource")
+          .map(r => r.name).filter(u => /mime_type=video_mp4|\.mp4(\?|$)/.test(u) && /tiktok/.test(u));
+        if (resources.length) resolved = { url: resources[resources.length - 1], height: 0, title: "" };
+      }
+      if (!resolved) {
+        const cap = await chrome.runtime.sendMessage({ type: "saveonce-captured-url" }).catch(() => null);
+        if (cap?.url) resolved = { url: cap.url, height: 0, title: "" };
+      }
+      if (!resolved) await new Promise(r => setTimeout(r, 1000));
+    }
+    if (!resolved) throw new Error("Video ka link nahi mila — video play karke phir button dabao");
+    if (!resolved.title || resolved.title === "TikTok video") {
+      resolved.title = document.querySelector('meta[property="og:title"]')?.content || document.title;
+    }
     toast(`Download ho raha hai${resolved.height ? " (" + resolved.height + "p)" : ""}…`);
     const res = await fetch(resolved.url, { credentials: "include" });
     if (!res.ok) throw new Error("TikTok ne file nahi di (" + res.status + ") — video play karke dobara try karo");
