@@ -121,6 +121,6 @@ chrome.tabs.onRemoved.addListener(tabId => capturedVideoUrls.delete(tabId));
 chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
   if (msg?.type === "saveonce-captured-url") {
     const list = capturedVideoUrls.get(sender.tab?.id) || [];
-    sendResponse({ url: list[list.length - 1] || "" });
+    sendResponse({ urls: list });
   }
 });
