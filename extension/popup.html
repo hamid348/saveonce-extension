@@ -11,7 +11,11 @@
   <div><h1>SaveOnce</h1><p>Video par download button aa jayega</p></div>
   <span id="count" class="count" title="Saved items">0</span>
 </header>
-<div id="updateBanner" class="update hidden"></div>
+<section class="card">
+  <div class="row between"><div class="label">Update</div><span id="versionLabel" class="meta"></span></div>
+  <div id="updateStatus" class="meta">GitHub par naya version check karo — update button dabane se files khud update ho jayengi, history mehfooz rahegi.</div>
+  <button id="updateBtn" class="primary">🔄 Update check karo</button>
+</section>
 <section class="card">
   <div id="pageTitle" class="title">Loading…</div>
   <div id="pageMeta" class="meta"></div>
@@ -29,6 +33,7 @@
 </section>
 <footer><a href="https://wa.me/923213420224" target="_blank" rel="noreferrer">Developed by Hamid Raza</a></footer>
 <script src="core.js"></script>
+<script src="updater.js"></script>
 <script src="popup.js"></script>
 </body>
 </html>
