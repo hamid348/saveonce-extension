@@ -89,3 +89,17 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
     return true;
   }
 });
+
+chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
+  if (msg?.type === "saveonce-open-download") {
+    const url = msg.pageUrl.split("#")[0] + "#saveonce-download";
+    chrome.tabs.create({ url, active: false }).then(tab => {
+      sendResponse({ ok: true, tabId: tab.id });
+      setTimeout(() => chrome.tabs.remove(tab.id).catch(() => {}), 90000);
+    });
+    return true;
+  }
+  if (msg?.type === "saveonce-close-tab" && sender.tab?.id) {
+    setTimeout(() => chrome.tabs.remove(sender.tab.id).catch(() => {}), 1500);
+  }
+});
