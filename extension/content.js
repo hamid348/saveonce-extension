@@ -37,6 +37,24 @@
     return location.href;
   }
 
+
+  async function downloadTikTokHere(pageUrl) {
+    const resolved = resolveTikTokFromDocument();
+    toast(`Download ho raha hai${resolved.height ? " (" + resolved.height + "p)" : ""}…`);
+    const res = await fetch(resolved.url, { credentials: "include" });
+    if (!res.ok) throw new Error("TikTok ne file nahi di (" + res.status + ") — video play karke dobara try karo");
+    const blob = await res.blob();
+    if (blob.size < 50000) throw new Error("File adhoori aayi — dobara try karo");
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = safeFilename(resolved.title, "mp4");
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 30000);
+    await chrome.runtime.sendMessage({ type: "saveonce-record", entry: {
+      url: resolved.url, pageUrl, title: resolved.title, kind: "video", filename: a.download } });
+    toast("✅ Download ho gaya — history mein save, dobara nahi hoga");
+  }
+
   async function download(video, btn) {
     const pageUrl = videoPageUrl(video);
     const src = video.currentSrc || video.src || "";
@@ -49,23 +67,15 @@ Phir bhi download karna hai?`)) {
         toast("Duplicate download rok diya gaya ✓");
         return;
       }
-      // 2) TikTok: page data se asal MP4 link nikalo, phir blob download
+      // 2) TikTok: fetch par 403 aata hai, is liye video ko background tab mein
+      // khol kar wahi se download karte hain (normal navigation, block nahi hota).
       if (location.hostname.includes("tiktok.com")) {
-        toast("Video ka asal link nikal raha hai…");
-        const resolved = await resolveTikTok(pageUrl);
-        toast(`Download ho raha hai${resolved.height ? " (" + resolved.height + "p)" : ""}…`);
-        const res = await fetch(resolved.url, { credentials: "include" });
-        if (!res.ok) throw new Error("TikTok ne file nahi di (" + res.status + ") — video play karke dobara try karo");
-        const blob = await res.blob();
-        if (blob.size < 50000) throw new Error("File adhoori aayi — dobara try karo");
-        const a = document.createElement("a");
-        a.href = URL.createObjectURL(blob);
-        a.download = safeFilename(resolved.title, "mp4");
-        document.body.appendChild(a); a.click(); a.remove();
-        setTimeout(() => URL.revokeObjectURL(a.href), 30000);
-        await chrome.runtime.sendMessage({ type: "saveonce-record", entry: {
-          url: resolved.url, pageUrl, title: resolved.title, kind: "video", filename: a.download } });
-        toast("✅ Download ho gaya — history mein save, dobara nahi hoga");
+        if (/\/video\//.test(location.pathname)) {
+          await downloadTikTokHere(pageUrl);
+        } else {
+          toast("Video background mein khul kar download ho rahi hai…");
+          await chrome.runtime.sendMessage({ type: "saveonce-open-download", pageUrl });
+        }
         return;
       }
       // 3) Baqi sites: direct file ho to background se download
@@ -104,6 +114,20 @@ Phir bhi download karna hai?`)) {
       if (!video.isConnected) { btn.remove(); buttons.delete(video); }
       else place(video, btn);
     }
+  }
+
+  // Background tab mode: profile se click hua to video yahan khud download hogi.
+  if (location.hostname.includes("tiktok.com") && location.hash.includes("saveonce-download")) {
+    (async () => {
+      try {
+        await new Promise(r => setTimeout(r, 1800));
+        await downloadTikTokHere(location.href.split("#")[0]);
+      } catch (e) {
+        toast("⚠️ " + e.message, false);
+        await new Promise(r => setTimeout(r, 2500));
+      }
+      chrome.runtime.sendMessage({ type: "saveonce-close-tab" });
+    })();
   }
   new MutationObserver(() => scan()).observe(document.documentElement, { childList: true, subtree: true });
   addEventListener("scroll", scan, { passive: true, capture: true });
