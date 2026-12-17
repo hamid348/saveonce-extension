@@ -33,3 +33,19 @@ Tag a version (`git tag v1.0.0 && git push --tags`) — the included GitHub Acti
 - Phase 3: shared team history sync, license keys for selling, Edge Add-ons listing (same code).
 
 Developed by Hamid Raza — https://wa.me/923213420224
+
+## Updates & history safety (v1.1.0+)
+- The team build carries a fixed manifest `key`, so the extension ID is the
+  same on every PC (`ohdklgfahggpggioofjjpmdnnkmhiajg`). History lives in
+  `chrome.storage.local` under that ID and is never cleared by an update.
+  (Strip `key` from the manifest for the Chrome Web Store build.)
+- The extension checks GitHub Releases every 6 hours. A new version shows a
+  red **NEW** badge and a banner in the popup with a one-click ZIP download.
+- To update: extract the new ZIP **over the same SaveOnce folder** (replace
+  files), then click **Reload** on `chrome://extensions`. History stays.
+  Never delete the folder or use a different folder name/location.
+- On every update (and weekly) a history backup JSON is saved to
+  `Downloads/SaveOnce/`. Export/Import in the popup merges team history.
+- True silent auto-update is only possible via the Chrome Web Store
+  (unlisted listing). Off-store installs on Windows cannot auto-update;
+  the banner flow above is the closest reliable equivalent.
