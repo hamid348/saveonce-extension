@@ -114,3 +114,42 @@ function resolveTikTokFromDocument() {
   if (!el) throw new Error("Video data nahi mila");
   return parseTikTokHtml(el.outerHTML);
 }
+
+// Document ke tamam JSON scripts mein gehri talash — SPA navigation par
+// universal data purana ho sakta hai, lekin video data kahin na kahin hota hai.
+function findTikTokVideoDeep(root, videoId) {
+  let best = null;
+  const seen = new Set();
+  (function walk(o) {
+    if (!o || typeof o !== "object" || seen.has(o)) return;
+    seen.add(o);
+    const v = o.video;
+    if (v && (v.playAddr || v.bitrateInfo)) {
+      const match = !videoId || String(o.id || "") === String(videoId);
+      if (match && !best) best = o;
+    }
+    for (const k in o) walk(o[k]);
+  })(root);
+  if (!best) return null;
+  const video = best.video;
+  let url = "", height = 0;
+  if (Array.isArray(video.bitrateInfo) && video.bitrateInfo.length) {
+    const top = [...video.bitrateInfo].sort((a, b) => (b.Bitrate || 0) - (a.Bitrate || 0))[0];
+    url = top?.PlayAddr?.UrlList?.[0] || "";
+    height = top?.PlayAddr?.Height || 0;
+  }
+  if (!url) url = video.playAddr || video.downloadAddr || "";
+  if (!url) return null;
+  const author = best.author?.uniqueId ? "@" + best.author.uniqueId : "";
+  return { url, height, title: [author, best.desc].filter(Boolean).join(" — ") || "TikTok video" };
+}
+
+function resolveTikTokFromAnyScript(videoId) {
+  for (const el of document.querySelectorAll('script[type="application/json"],script#__UNIVERSAL_DATA_FOR_REHYDRATION__,script#SIGI_STATE')) {
+    try {
+      const found = findTikTokVideoDeep(JSON.parse(el.textContent), videoId);
+      if (found) return found;
+    } catch { /* agla script try karo */ }
+  }
+  return null;
+}
