@@ -139,7 +139,30 @@ $("importInput").onchange = async e => {
   } catch { alert("Ye SaveOnce history file nahi lagti."); }
 };
 
+
+// Update banner: GitHub par naya version aaye to yahan dikhega.
+async function showUpdateBanner() {
+  const { updateInfo } = await chrome.storage.local.get("updateInfo");
+  if (!updateInfo) return;
+  const cur = chrome.runtime.getManifest().version;
+  const a = updateInfo.version.replace(/^v/, "").split(".").map(Number);
+  const curParts = cur.split(".").map(Number);
+  let newer = false;
+  for (let i = 0; i < 3; i++) { if ((a[i]||0) !== (curParts[i]||0)) { newer = (a[i]||0) > (curParts[i]||0); break; } }
+  if (!newer) return;
+  const box = $("updateBanner");
+  box.classList.remove("hidden");
+  box.innerHTML = `🆕 <b>Naya version ${esc(updateInfo.version)} aa gaya hai</b> (tumhara: v${esc(cur)})<br>
+    ZIP download karke <b>usi purane SaveOnce folder mein</b> extract karo (files replace), phir
+    <b>chrome://extensions</b> mein Reload dabao. <b>History bilkul mehfooz rahegi.</b>`;
+  const b = document.createElement("button");
+  b.textContent = "Update ZIP download karo";
+  b.onclick = () => chrome.downloads.download({ url: updateInfo.zipUrl, saveAs: true });
+  box.appendChild(b);
+}
+
 (async () => {
+  showUpdateBanner();
   history = await getHistory();
   [currentTab] = await chrome.tabs.query({ active: true, currentWindow: true });
   $("pageTitle").textContent = currentTab?.title || "No page";
