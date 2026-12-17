@@ -105,32 +105,52 @@ async function scan() {
   } finally { btn.disabled = false; btn.textContent = "⬇ Is page ki video download karo"; }
 }
 
-// Update banner: GitHub par naya version aaye to yahan dikhega.
-async function showUpdateBanner() {
-  const { updateInfo } = await chrome.storage.local.get("updateInfo");
-  if (!updateInfo) return;
+
+
+// --- Auto-update button ---
+let latestRelease = null;
+async function initUpdater() {
   const cur = chrome.runtime.getManifest().version;
-  const a = updateInfo.version.replace(/^v/, "").split(".").map(Number);
-  const curParts = cur.split(".").map(Number);
-  let newer = false;
-  for (let i = 0; i < 3; i++) { if ((a[i] || 0) !== (curParts[i] || 0)) { newer = (a[i] || 0) > (curParts[i] || 0); break; } }
-  if (!newer) return;
-  const box = $("updateBanner");
-  box.classList.remove("hidden");
-  box.innerHTML = `🆕 <b>Naya version ${esc(updateInfo.version)} aa gaya hai</b> (tumhara: v${esc(cur)})<br>
-    ZIP ko <b>usi purane SaveOnce folder mein</b> extract karo, phir <b>chrome://extensions</b> mein Reload dabao.
-    <b>History mehfooz rahegi.</b>`;
-  const b = document.createElement("button");
-  b.textContent = "Update ZIP download karo";
-  b.onclick = () => chrome.downloads.download({ url: updateInfo.zipUrl, saveAs: true });
-  box.appendChild(b);
+  $("versionLabel").textContent = "v" + cur;
+  const btn = $("updateBtn"), status = $("updateStatus");
+  btn.onclick = async () => {
+    btn.disabled = true;
+    try {
+      if (!latestRelease) {
+        status.textContent = "GitHub check ho raha hai…";
+        latestRelease = await fetchLatestRelease();
+        if (isNewerVer(latestRelease.version, cur)) {
+          status.innerHTML = `🆕 <b>${esc(latestRelease.version)} aa gaya hai!</b> Update dabao — pehli dafa apna SaveOnce folder select karna hoga, phir sab khud hoga.`;
+          btn.textContent = `⬇ ${latestRelease.version} par update karo`;
+        } else {
+          status.textContent = `✅ Tum latest version (v${cur}) par ho.`;
+          latestRelease = null;
+        }
+      } else {
+        await performAutoUpdate(latestRelease, msg => { status.textContent = msg; });
+      }
+    } catch (e) {
+      status.textContent = "⚠️ " + e.message;
+      latestRelease = null;
+      btn.textContent = "🔄 Update check karo";
+    } finally { btn.disabled = false; }
+  };
+  // Popup khulte hi khamoshi se check — naya version ho to button tayyar mile.
+  try {
+    const rel = await fetchLatestRelease();
+    if (isNewerVer(rel.version, cur)) {
+      latestRelease = rel;
+      status.innerHTML = `🆕 <b>${esc(rel.version)} aa gaya hai!</b> Update dabao, baqi sab khud hoga.`;
+      btn.textContent = `⬇ ${rel.version} par update karo`;
+    }
+  } catch { /* offline: button se dobara check ho jayega */ }
 }
 
 $("scanBtn").onclick = scan;
 $("historyBtn").onclick = () => chrome.tabs.create({ url: chrome.runtime.getURL("history.html") });
 
 (async () => {
-  showUpdateBanner();
+  initUpdater();
   history = await getHistory();
   [currentTab] = await chrome.tabs.query({ active: true, currentWindow: true });
   $("pageTitle").textContent = currentTab?.title || "No page";
