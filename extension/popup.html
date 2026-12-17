@@ -8,41 +8,27 @@
 <body>
 <header>
   <img src="icons/icon48.png" alt="" width="42" height="42">
-  <div><h1>SaveOnce</h1><p>Duplicate Guard Media Saver</p></div>
+  <div><h1>SaveOnce</h1><p>Video par download button aa jayega</p></div>
   <span id="count" class="count" title="Saved items">0</span>
 </header>
 <div id="updateBanner" class="update hidden"></div>
 <section class="card">
-  <div class="label">Current page</div>
   <div id="pageTitle" class="title">Loading…</div>
   <div id="pageMeta" class="meta"></div>
   <div id="dupBox" class="dup hidden"></div>
-  <button id="scanBtn" class="primary">Scan this page for media</button>
-  <p class="hint">Video page par video play karke scan karo — jo direct media file page mein milegi, woh neeche aa jayegi.</p>
+  <button id="scanBtn" class="primary">⬇ Is page ki video download karo</button>
+  <p class="hint">Ya video ke upar aane walay gol download button ko dabao — dono jagah duplicate check hoga.</p>
 </section>
 <section id="mediaCard" class="card hidden">
   <div class="label">Media found</div>
   <div id="mediaList"></div>
 </section>
 <section class="card">
-  <div class="label">Link check / direct file</div>
-  <div class="row">
-    <input id="urlInput" type="url" placeholder="Paste video / photo / direct MP4 link">
-    <button id="checkBtn">Check</button>
-  </div>
-  <div id="checkResult" class="meta"></div>
-</section>
-<section class="card">
   <div class="row between"><div class="label">Recent history</div><button id="historyBtn" class="link">Full history</button></div>
-  <input id="searchInput" type="search" placeholder="Search history…">
   <div id="historyList" class="history"></div>
-  <div class="row">
-    <button id="exportBtn" class="ghost">Export history</button>
-    <label class="ghost file">Import<input id="importInput" type="file" accept="application/json" hidden></label>
-  </div>
 </section>
-<p class="rights">Sirf wohi media save karo jo tumhara apna hai ya jis ki permission hai.</p>
 <footer><a href="https://wa.me/923213420224" target="_blank" rel="noreferrer">Developed by Hamid Raza</a></footer>
-<script src="core.js"></script><script src="popup.js"></script>
+<script src="core.js"></script>
+<script src="popup.js"></script>
 </body>
 </html>
