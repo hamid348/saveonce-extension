@@ -1,0 +1,35 @@
+# Copy this file to .github/workflows/release.yml in the GitHub web UI
+# (the Muse GitHub integration cannot write workflow files).
+
+name: Release extension ZIP
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Release version, e.g. v1.0.0"
+        required: true
+        default: "v1.0.0"
+permissions:
+  contents: write
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Generate icons
+        run: |
+          pip install pillow
+          python tools/make_icons.py
+      - name: Zip extension (manifest.json at root)
+        run: |
+          cd extension
+          VERSION="${{ inputs.version || github.ref_name }}"
+          zip -r "../SaveOnce-${VERSION}.zip" . -x "*.DS_Store"
+      - name: Publish GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ inputs.version || github.ref_name }}
+          files: SaveOnce-*.zip
+          generate_release_notes: true
