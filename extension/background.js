@@ -1,3 +1,4 @@
+importScripts("core.js");
 // SaveOnce background worker.
 // - Badge: history count, or "NEW" when a GitHub update is available.
 // - Update check: GitHub Releases every 6 hours. History is NEVER touched
@@ -56,4 +57,21 @@ chrome.alarms.onAlarm.addListener(alarm => {
 });
 chrome.storage.onChanged.addListener((changes, area) => {
   if (area === "local" && (changes.history || changes.updateInfo)) refreshBadge();
+});
+
+// In-page download button (content.js) yahan message bhejta hai.
+chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
+  if (msg?.type !== "saveonce-download") return;
+  (async () => {
+    try {
+      const history = await getHistory();
+      const dup = findDuplicate(history, msg.pageUrl, msg.title).exact;
+      if (dup && !msg.force) return sendResponse({ duplicate: true, savedAt: dup.savedAt, title: dup.title });
+      const filename = `SaveOnce/${safeFilename(msg.title, extOf(msg.url, msg.kind))}`;
+      await chrome.downloads.download({ url: msg.url, filename, saveAs: false, conflictAction: "uniquify" });
+      await recordDownload({ url: msg.url, pageUrl: msg.pageUrl, title: msg.title, kind: msg.kind, filename });
+      sendResponse({ ok: true });
+    } catch (e) { sendResponse({ ok: false, error: e.message }); }
+  })();
+  return true; // async response
 });
