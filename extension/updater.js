@@ -16,7 +16,7 @@ async function fetchLatestRelease() {
   const res = await fetch(RELEASE_API, { headers: { Accept: "application/vnd.github+json" } });
   if (!res.ok) throw new Error("GitHub check fail (" + res.status + ")");
   const rel = await res.json();
-  const zip = (rel.assets || []).find(a => a.name.endsWith(".zip"));
+  const zip = (rel.assets || []).find(a => a.name.includes("INSTALL")) || (rel.assets || []).find(a => a.name.endsWith(".zip"));
   return { version: rel.tag_name, zipUrl: zip?.browser_download_url, pageUrl: rel.html_url };
 }
 
