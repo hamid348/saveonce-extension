@@ -80,3 +80,28 @@ function extOf(url, kind) {
   } catch {}
   return kind === "image" ? "jpg" : "mp4";
 }
+
+// TikTok video page se asal MP4 link nikalna (player blob stream use karta hai,
+// lekin page ke data mein direct playAddr hota hai — sab se high bitrate wala).
+async function resolveTikTok(pageUrl) {
+  const res = await fetch(pageUrl, { credentials: "include" });
+  if (!res.ok) throw new Error("TikTok page nahi khula (" + res.status + ")");
+  const html = await res.text();
+  const m = html.match(/__UNIVERSAL_DATA_FOR_REHYDRATION__"[^>]*>([\s\S]*?)<\/script>/);
+  if (!m) throw new Error("Video data nahi mila — video ko us ke page par khol kar try karo");
+  const data = JSON.parse(m[1]);
+  const item = data?.__DEFAULT_SCOPE__?.["webapp.video-detail"]?.itemInfo?.itemStruct;
+  const video = item?.video;
+  if (!video) throw new Error("Video data nahi mila — shayad private/login wali video hai");
+  let url = "", height = 0;
+  if (Array.isArray(video.bitrateInfo) && video.bitrateInfo.length) {
+    const best = [...video.bitrateInfo].sort((a, b) => (b.Bitrate || 0) - (a.Bitrate || 0))[0];
+    url = best?.PlayAddr?.UrlList?.[0] || "";
+    height = best?.PlayAddr?.Height || 0;
+  }
+  if (!url) url = video.playAddr || video.downloadAddr || "";
+  if (!url) throw new Error("Download link nahi mila");
+  const author = item.author?.uniqueId ? "@" + item.author.uniqueId : "";
+  const title = [author, item.desc].filter(Boolean).join(" — ") || document?.title || "TikTok video";
+  return { url, title, height };
+}
