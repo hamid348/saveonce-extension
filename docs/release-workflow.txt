@@ -26,10 +26,13 @@ jobs:
         run: |
           cd extension
           VERSION="${{ inputs.version || github.ref_name }}"
-          zip -r "../SaveOnce-${VERSION}.zip" . -x "*.DS_Store"
+          zip -r "../SaveOnce-Extension-${VERSION}-INSTALL-KARO.zip" . -x "*.DS_Store"
       - name: Publish GitHub Release
         uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ inputs.version || github.ref_name }}
-          files: SaveOnce-*.zip
-          generate_release_notes: true
+          files: SaveOnce-Extension-*-INSTALL-KARO.zip
+          body: |
+            ## Install karne wali file sirf ye hai: SaveOnce-Extension-${{ inputs.version || github.ref_name }}-INSTALL-KARO.zip
+            Neeche wali "Source code" files download NAHI karni — woh sirf code hai, extension nahi chalegi.
+            ZIP extract karo -> chrome://extensions -> Developer mode -> Load unpacked -> extract kiya folder select karo.
