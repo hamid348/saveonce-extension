@@ -103,3 +103,24 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
     setTimeout(() => chrome.tabs.remove(sender.tab.id).catch(() => {}), 1500);
   }
 });
+
+// Player jo asal video file mangta hai, woh URL yaad rakho (har tab ke liye).
+// TikTok ka data na mile to yehi URL download ke kaam aata hai.
+const capturedVideoUrls = new Map();
+chrome.webRequest.onBeforeRequest.addListener(
+  details => {
+    if (details.tabId < 0) return;
+    if (!/mime_type=video_mp4|\.mp4(\?|$)/.test(details.url)) return;
+    const list = capturedVideoUrls.get(details.tabId) || [];
+    if (!list.includes(details.url)) list.push(details.url);
+    capturedVideoUrls.set(details.tabId, list.slice(-8));
+  },
+  { urls: ["*://*.tiktokcdn.com/*", "*://*.tiktok.com/video/*", "*://*.tiktokcdn-us.com/*", "*://*.tiktokcdn-eu.com/*"] }
+);
+chrome.tabs.onRemoved.addListener(tabId => capturedVideoUrls.delete(tabId));
+chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
+  if (msg?.type === "saveonce-captured-url") {
+    const list = capturedVideoUrls.get(sender.tab?.id) || [];
+    sendResponse({ url: list[list.length - 1] || "" });
+  }
+});
