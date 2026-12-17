@@ -75,6 +75,26 @@ async function scan() {
     const [{ result }] = await chrome.scripting.executeScript({ target: { tabId: currentTab.id }, func: scanPage });
     const card = $("mediaCard"), list = $("mediaList");
     card.classList.remove("hidden");
+    if (!result.items.length && currentTab.url.includes("tiktok.com")) {
+      list.innerHTML = `<div class="empty">TikTok se asal video link nikal raha hai…</div>`;
+      const resolved = await resolveTikTok(currentTab.url);
+      const dup = findDuplicate(history, currentTab.url, resolved.title).exact;
+      if (dup && !confirm(`Ye pehle ${when(dup.savedAt)} ko download ho chuka hai.\nPhir bhi download karna hai?`)) {
+        list.innerHTML = `<div class="empty">Duplicate download rok diya gaya ✓</div>`;
+        return;
+      }
+      const res = await fetch(resolved.url, { credentials: "include" });
+      if (!res.ok) throw new Error("TikTok ne file nahi di (" + res.status + ")");
+      const blob = await res.blob();
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(blob);
+      a.download = safeFilename(resolved.title, "mp4");
+      a.click();
+      history = await recordDownload({ url: resolved.url, pageUrl: currentTab.url, title: resolved.title, kind: "video", filename: a.download });
+      list.innerHTML = `<div class="empty">✅ Download ho gaya (${resolved.height || ""}p) — history mein save.</div>`;
+      renderHistory(); showDuplicate(currentTab.url, resolved.title);
+      return;
+    }
     if (!result.items.length) {
       list.innerHTML = `<div class="empty">${result.blobOnly
         ? "Is page ki video stream mein chal rahi hai, direct file nahi mili. Video ko us ke apne page par khol kar, play karke try karo."
