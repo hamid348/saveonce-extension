@@ -20,3 +20,20 @@ function render() {
 }
 q.oninput = render;
 getHistory().then(h => { history = h; render(); });
+
+document.getElementById("exportBtn").onclick = async () => {
+  const blob = new Blob([JSON.stringify(history, null, 2)], { type: "application/json" });
+  await chrome.downloads.download({ url: URL.createObjectURL(blob), filename: "SaveOnce/saveonce-history.json", saveAs: true });
+};
+document.getElementById("importInput").onchange = async e => {
+  const file = e.target.files[0]; if (!file) return;
+  try {
+    const incoming = JSON.parse(await file.text());
+    if (!Array.isArray(incoming)) throw new Error("format");
+    const keys = new Set(history.map(h => h.key));
+    const added = incoming.filter(h => h && h.key && !keys.has(h.key));
+    history = [...added, ...history];
+    await saveHistory(history); render();
+    alert(added.length + " items history mein add ho gaye.");
+  } catch { alert("Ye SaveOnce history file nahi lagti."); }
+};
