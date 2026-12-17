@@ -1,11 +1,59 @@
-// SaveOnce background worker: keeps the badge showing saved-media count.
-async function refreshBadge() {
-  const { history = [] } = await chrome.storage.local.get("history");
-  await chrome.action.setBadgeBackgroundColor({ color: "#0f766e" });
-  await chrome.action.setBadgeText({ text: history.length ? String(Math.min(history.length, 999)) : "" });
+// SaveOnce background worker.
+// - Badge: history count, or "NEW" when a GitHub update is available.
+// - Update check: GitHub Releases every 6 hours. History is NEVER touched
+//   by updates; a backup JSON is saved to Downloads/SaveOnce on every update.
+const RELEASE_API = "https://api.github.com/repos/hamid348/saveonce-extension/releases/latest";
+
+function parseVersion(v) { return String(v).replace(/^v/, "").split(".").map(n => parseInt(n, 10) || 0); }
+function isNewer(latest, current) {
+  const a = parseVersion(latest), b = parseVersion(current);
+  for (let i = 0; i < 3; i++) { if (a[i] !== b[i]) return a[i] > b[i]; }
+  return false;
 }
-chrome.runtime.onInstalled.addListener(refreshBadge);
-chrome.runtime.onStartup.addListener(refreshBadge);
+
+async function refreshBadge() {
+  const { history = [], updateInfo } = await chrome.storage.local.get(["history", "updateInfo"]);
+  const hasUpdate = updateInfo && isNewer(updateInfo.version, chrome.runtime.getManifest().version);
+  await chrome.action.setBadgeBackgroundColor({ color: hasUpdate ? "#dc2626" : "#0f766e" });
+  await chrome.action.setBadgeText({ text: hasUpdate ? "NEW" : (history.length ? String(Math.min(history.length, 999)) : "") });
+}
+
+async function checkForUpdate() {
+  try {
+    const res = await fetch(RELEASE_API, { headers: { Accept: "application/vnd.github+json" } });
+    if (!res.ok) return;
+    const rel = await res.json();
+    const zip = (rel.assets || []).find(a => a.name.endsWith(".zip"));
+    await chrome.storage.local.set({
+      updateInfo: { version: rel.tag_name, zipUrl: zip?.browser_download_url || rel.html_url, checkedAt: Date.now() }
+    });
+  } catch { /* offline: try again next alarm */ }
+  refreshBadge();
+}
+
+async function backupHistory(reason) {
+  const { history = [] } = await chrome.storage.local.get("history");
+  if (!history.length) return;
+  const stamp = new Date().toISOString().slice(0, 10);
+  const url = "data:application/json;charset=utf-8," + encodeURIComponent(JSON.stringify(history, null, 2));
+  try {
+    await chrome.downloads.download({ url, filename: `SaveOnce/history-backup-${reason}-${stamp}.json`, saveAs: false, conflictAction: "uniquify" });
+  } catch { /* backup is best-effort; history itself stays in storage */ }
+}
+
+chrome.runtime.onInstalled.addListener(async details => {
+  if (details.reason === "update") await backupHistory("before-update");
+  await chrome.storage.local.set({ schemaVersion: 1 });
+  chrome.alarms.create("update-check", { periodInMinutes: 360 });
+  chrome.alarms.create("weekly-backup", { periodInMinutes: 60 * 24 * 7 });
+  checkForUpdate();
+  refreshBadge();
+});
+chrome.runtime.onStartup.addListener(() => { checkForUpdate(); refreshBadge(); });
+chrome.alarms.onAlarm.addListener(alarm => {
+  if (alarm.name === "update-check") checkForUpdate();
+  if (alarm.name === "weekly-backup") backupHistory("weekly");
+});
 chrome.storage.onChanged.addListener((changes, area) => {
-  if (area === "local" && changes.history) refreshBadge();
+  if (area === "local" && (changes.history || changes.updateInfo)) refreshBadge();
 });
