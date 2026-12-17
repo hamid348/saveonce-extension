@@ -1,1 +1,39 @@
-{"action":{"default_icon":{"128":"icons/icon128.png","16":"icons/icon16.png","32":"icons/icon32.png","48":"icons/icon48.png"},"default_popup":"popup.html","default_title":"SaveOnce"},"author":"Hamid Raza","background":{"service_worker":"background.js"},"description":"Save media you own or have permission to use, with a built-in duplicate-download guard and searchable history.","homepage_url":"https://wa.me/923213420224","icons":{"128":"icons/icon128.png","16":"icons/icon16.png","32":"icons/icon32.png","48":"icons/icon48.png"},"manifest_version":3,"name":"SaveOnce — Duplicate Guard Media Saver","permissions":["activeTab","scripting","storage","downloads"],"short_name":"SaveOnce","version":"1.0.0"}
+{
+  "action": {
+    "default_icon": {
+      "128": "icons/icon128.png",
+      "16": "icons/icon16.png",
+      "32": "icons/icon32.png",
+      "48": "icons/icon48.png"
+    },
+    "default_popup": "popup.html",
+    "default_title": "SaveOnce"
+  },
+  "author": "Hamid Raza",
+  "background": {
+    "service_worker": "background.js"
+  },
+  "description": "Save media you own or have permission to use, with a built-in duplicate-download guard and searchable history.",
+  "homepage_url": "https://wa.me/923213420224",
+  "icons": {
+    "128": "icons/icon128.png",
+    "16": "icons/icon16.png",
+    "32": "icons/icon32.png",
+    "48": "icons/icon48.png"
+  },
+  "manifest_version": 3,
+  "name": "SaveOnce \u2014 Duplicate Guard Media Saver",
+  "permissions": [
+    "activeTab",
+    "scripting",
+    "storage",
+    "downloads",
+    "alarms"
+  ],
+  "short_name": "SaveOnce",
+  "version": "1.1.0",
+  "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEA1SrRIvjBULN9KwcFAn+Gb4csoxrMx7Rit1ehUKRBudfCURVPuRBk2hfWb0wrmLxuIOHHIBUFmIJ0bZ5qy9vOgZkMnIfU4jBTxtLDbjzmrmSIZ+7YtvnhQLUmxKxmQsSeUoEo7/093GsCxPQQ/tZ7nWAbcBN9sMqb4Qf/3/pWxUsY7mTfMIZG5W7QPSZtrjO1R4+bPDtdRjTVfMEA2ru/5+V1ucPoMTr0m6wg6jfdNYfU+pVm4mZJnYA2ypj8Y2H8EsHWJSOQ+ILJrk5JGjlkqc3DpZnNB/WzVTx88vbiei6rAVaOb4s8E0Y38KBP+tJnw60jmuBEAe6BOJGgWDdpewIDAQAB",
+  "host_permissions": [
+    "https://api.github.com/*"
+  ]
+}
